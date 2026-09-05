@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disaster Tweet Classifier</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#f1f5f9;min-height:100vh;display:flex;align-items:center;justify-content:center}
+    .card{background:#1e293b;border-radius:16px;padding:40px;width:700px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+    h1{font-size:1.8rem;font-weight:700;margin-bottom:6px}
+    .subtitle{color:#94a3b8;font-size:.9rem;margin-bottom:28px}
+    label{font-weight:600;color:#cbd5e1;font-size:.9rem;display:block;margin-bottom:8px}
+    textarea{width:100%;padding:14px;border-radius:10px;border:1.5px solid #334155;background:#0f172a;color:#f1f5f9;font-size:.95rem;resize:vertical;min-height:120px;transition:border-color .2s}
+    textarea:focus{outline:none;border-color:#6366f1}
+    button{margin-top:18px;width:100%;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:600;cursor:pointer;transition:background .2s}
+    button:hover{background:#4f46e5} button:disabled{background:#475569;cursor:not-allowed}
+    .result{margin-top:24px;border-radius:12px;padding:20px 24px;display:none}
+    .result.disaster{background:rgba(239,68,68,.12);border:1.5px solid #ef4444}
+    .result.safe{background:rgba(16,185,129,.12);border:1.5px solid #10b981}
+    .result-label{font-size:1.4rem;font-weight:700;margin-bottom:6px}
+    .result.disaster .result-label{color:#ef4444} .result.safe .result-label{color:#10b981}
+    .result-confidence{color:#94a3b8;font-size:.9rem;margin-bottom:14px}
+    .progress-bar{height:8px;border-radius:4px;background:#1e293b;overflow:hidden}
+    .progress-fill{height:100%;border-radius:4px;transition:width .6s ease}
+    .result.disaster .progress-fill{background:#ef4444} .result.safe .progress-fill{background:#10b981}
+    .chips{margin-top:28px} .chips h3{color:#94a3b8;font-size:.8rem;font-weight:600;margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+    .chip{display:inline-block;padding:6px 12px;margin:4px;background:#334155;border-radius:20px;font-size:.8rem;cursor:pointer;color:#cbd5e1;transition:background .2s}
+    .chip:hover{background:#475569}
+    .error{color:#f87171;font-size:.85rem;margin-top:10px;display:none}
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>&#x1F6A8; Disaster Tweet Classifier</h1>
+  <p class="subtitle">Paste or type a tweet to classify it as a real disaster alert or not.</p>
+  <label for="tin">Tweet Text</label>
+  <textarea id="tin" placeholder="e.g. Massive earthquake strikes coastal city, thousands evacuated..."></textarea>
+  <p class="error" id="err"></p>
+  <button id="btn" onclick="classify()">Classify Tweet</button>
+  <div class="result" id="res">
+    <div class="result-label" id="rlbl"></div>
+    <div class="result-confidence" id="rconf"></div>
+    <div class="progress-bar"><div class="progress-fill" id="rfill"></div></div>
+  </div>
+  <div class="chips">
+    <h3>Try an example</h3>
+    <span class="chip" onclick="ex(this)">Wildfire spreading near suburbs, evacuation orders issued</span>
+    <span class="chip" onclick="ex(this)">Summer is on fire today! Loving this beautiful weather &#x1F525;</span>
+    <span class="chip" onclick="ex(this)">Major flooding downtown, rescue teams deployed urgently</span>
+    <span class="chip" onclick="ex(this)">I am absolutely killing it at work today, on fire!</span>
+  </div>
+</div>
+<script>
+  function ex(el){document.getElementById('tin').value=el.textContent.trim();document.getElementById('res').style.display='none';document.getElementById('err').style.display='none'}
+  async function classify(){
+    var tweet=document.getElementById('tin').value.trim();
+    var btn=document.getElementById('btn'); var errEl=document.getElementById('err');
+    errEl.style.display='none';
+    if(!tweet){errEl.textContent='Please enter a tweet.';errEl.style.display='block';return;}
+    btn.disabled=true;btn.textContent='Classifying...';
+    try{
+      var r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tweet:tweet})});
+      var d=await r.json();
+      if(d.error){errEl.textContent=d.error;errEl.style.display='block';return;}
+      var box=document.getElementById('res');
+      document.getElementById('rlbl').textContent=d.label;
+      document.getElementById('rconf').textContent='Confidence: '+d.confidence+'%';
+      document.getElementById('rfill').style.width=d.confidence+'%';
+      box.className='result '+(d.prediction===1?'disaster':'safe');
+      box.style.display='block';
+    }catch(e){errEl.textContent='Server error. Ensure Flask app is running.';errEl.style.display='block';}
+    finally{btn.disabled=false;btn.textContent='Classify Tweet';}
+  }
+  document.getElementById('tin').addEventListener('keydown',function(e){if(e.ctrlKey&&e.key==='Enter')classify();});
+</script>
+</body></html>
